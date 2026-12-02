@@ -17,8 +17,8 @@ src/serprog/trace
 .settings
 
 # vscode
-.vscode
-.devcontainer
+.vscode/
+.devcontainer/
 
 # Doc build artifacts
 docs/*/_build/
