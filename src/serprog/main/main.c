@@ -1,8 +1,8 @@
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
 #include "driver/spi_master.h"
 #include "esp_vfs_dev.h"
 #include "sdkconfig.h"
@@ -112,11 +112,12 @@ static const char TAG[] = "serprog";
     #define serprog_write(_src, _elementSize, _count) wifi_write(_src, _elementSize, _count)
     #define serprog_flush()                           wifi_flush()
 #else
+static FILE* serprog_out;
     #define serprog_getchar()                         getchar()
-    #define serprog_putchar(_character)               putchar(_character)
+    #define serprog_putchar(_character)               fputc(_character, serprog_out)
     #define serprog_read(_dst, _elementSize, _count)  fread(_dst, _elementSize, _count, stdin)
-    #define serprog_write(_src, _elementSize, _count) fwrite(_src, _elementSize, _count, stdout)
-    #define serprog_flush()                           fflush(stdout)
+    #define serprog_write(_src, _elementSize, _count) fwrite(_src, _elementSize, _count, serprog_out)
+    #define serprog_flush()                           fflush(serprog_out)
 #endif
 
 static inline uint32_t serprog_getu24(void) 
@@ -377,10 +378,21 @@ void app_main(void)
     esp_log_level_set("*", ESP_LOG_NONE);
     fflush(stdout);
 
-    //configure UART for blocking mode
-
     //disable input buffering
-    setvbuf(stdin, NULL, _IONBF, 0);
+    int err = setvbuf(stdin, NULL, _IONBF, 0);
+    ESP_ERROR_CHECK(err ? ESP_FAIL : ESP_OK);
+
+    //set full output buffering:
+    //output is flushed either manually with serprog_flush or when the buffer is full
+
+    //generally setvbuf is not allowed after the stream has been used
+    //so we create a 'fresh' stdout
+    serprog_out = fdopen(fileno(stdout), "w");
+    ESP_ERROR_CHECK(serprog_out ? ESP_OK : ESP_FAIL);
+
+    static char tx_buffer[1024];
+    err = setvbuf(serprog_out, tx_buffer, _IOFBF, sizeof(tx_buffer));
+    ESP_ERROR_CHECK(err ? ESP_FAIL : ESP_OK);
 
     #ifdef USE_SERIAL_JTAG
     //configure builtin serial/jtag
