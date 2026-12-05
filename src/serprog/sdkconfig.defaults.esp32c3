@@ -1,0 +1,4 @@
+# set usb_serial_jtag as primary to enable input
+
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
